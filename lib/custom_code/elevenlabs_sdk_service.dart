@@ -48,7 +48,7 @@ class ElevenLabsSdkService extends ChangeNotifier {
   factory ElevenLabsSdkService() => _instance;
   ElevenLabsSdkService._internal();
 
-  static const _tokenRequestTimeout = Duration(seconds: 12);
+  static const _tokenRequestTimeout = Duration(seconds: 17);
   static const _sessionOperationTimeout = Duration(seconds: 12);
   static const _maxConversationMessages = 100;
 
@@ -64,6 +64,7 @@ class ElevenLabsSdkService extends ChangeNotifier {
   ConversationState _currentState = ConversationState.idle;
   bool _permissionGranted = false;
   Future<String>? _initializeFuture;
+  String? _initializeKey;
   final _lifecycleLock = Lock();
   final _micLock = Lock();
 
@@ -134,29 +135,37 @@ class ElevenLabsSdkService extends ChangeNotifier {
     }
 
     _debugLog('Creating new ConversationClient...');
-    _client = ConversationClient(
+    late final ConversationClient client;
+    bool isCurrent() => identical(_client, client);
+    client = ConversationClient(
       callbacks: ConversationCallbacks(
         onConnect: ({required conversationId}) {
+          if (!isCurrent()) return;
           _debugLog('>>> onConnect: $conversationId');
           _handleConnect(conversationId: conversationId);
         },
         onDisconnect: (details) {
+          if (!isCurrent()) return;
           _debugLog('>>> onDisconnect: ${details.reason}');
           _handleDisconnect(details);
         },
         onMessage: ({required message, required source}) {
+          if (!isCurrent()) return;
           _debugLog('>>> onMessage [$source]: $message');
           _handleMessage(message: message, source: source);
         },
         onError: (message, [context]) {
+          if (!isCurrent()) return;
           _debugLog('>>> onError: $message, context: $context');
           _handleError(message, context);
         },
         onStatusChange: ({required status}) {
+          if (!isCurrent()) return;
           _debugLog('>>> onStatusChange: ${status.name}');
           _handleStatusChange(status: status);
         },
         onModeChange: ({required mode}) {
+          if (!isCurrent()) return;
           _debugLog('>>> onModeChange: ${mode.name}');
           _handleModeChange(mode: mode);
         },
@@ -173,6 +182,7 @@ class ElevenLabsSdkService extends ChangeNotifier {
           _debugLog('>>> User speaking (live): "$transcript"');
         },
         onUserTranscript: ({required transcript, required eventId}) {
+          if (!isCurrent()) return;
           _debugLog('>>> User said: "$transcript"');
           // Add user transcript to conversation messages for UI display
           if (transcript.isNotEmpty && transcript != '...') {
@@ -194,7 +204,8 @@ class ElevenLabsSdkService extends ChangeNotifier {
       ),
     );
 
-    _client!.addListener(_onClientChanged);
+    _client = client;
+    client.addListener(_onClientChanged);
     _debugLog('ConversationClient created successfully');
   }
 
@@ -203,8 +214,9 @@ class ElevenLabsSdkService extends ChangeNotifier {
     required String agentId,
     required String endpoint,
   }) {
+    final initializeKey = '$agentId\n$endpoint';
     final existingInitialize = _initializeFuture;
-    if (existingInitialize != null) {
+    if (existingInitialize != null && _initializeKey == initializeKey) {
       return existingInitialize;
     }
 
@@ -212,9 +224,11 @@ class ElevenLabsSdkService extends ChangeNotifier {
       () => _initializeLocked(agentId: agentId, endpoint: endpoint),
     );
     _initializeFuture = initializeFuture;
+    _initializeKey = initializeKey;
     return initializeFuture.whenComplete(() {
       if (identical(_initializeFuture, initializeFuture)) {
         _initializeFuture = null;
+        _initializeKey = null;
       }
     });
   }
@@ -275,12 +289,17 @@ class ElevenLabsSdkService extends ChangeNotifier {
       // Step 5: Start session with token and userId
       _debugLog('Starting session with conversationToken...');
       final userId = 'user-${DateTime.now().millisecondsSinceEpoch}';
-      await _client!
-          .startSession(
-            conversationToken: token,
-            userId: userId,
-          )
-          .timeout(_sessionOperationTimeout);
+      final client = _client!;
+      final startFuture = client.startSession(
+        conversationToken: token,
+        userId: userId,
+      );
+      try {
+        await startFuture.timeout(_sessionOperationTimeout);
+      } on TimeoutException {
+        _abandonPendingStart(client, startFuture);
+        rethrow;
+      }
 
       _debugLog('Session started successfully for user: $userId');
 
@@ -298,6 +317,10 @@ class ElevenLabsSdkService extends ChangeNotifier {
       _debugLog('========================================');
       _updateState(ConversationState.error);
       _connectionController.add('error: ${e.toString()}');
+      _recordingController.add(false);
+      FFAppState().update(() {
+        FFAppState().isRecording = false;
+      });
       return 'error: ${e.toString()}';
     }
   }
@@ -561,9 +584,39 @@ class ElevenLabsSdkService extends ChangeNotifier {
     }
   }
 
+  /// Detaches a client whose startSession outlived its timeout and ends the
+  /// session once the SDK settles, so a late connect cannot keep the mic open.
+  void _abandonPendingStart(
+    ConversationClient client,
+    Future<void> startFuture,
+  ) {
+    if (identical(_client, client)) {
+      _client = null;
+      client.removeListener(_onClientChanged);
+    }
+
+    unawaited(startFuture.then<void>((_) {}, onError: (_) {}).whenComplete(
+      () async {
+        try {
+          await client.endSession().timeout(_sessionOperationTimeout);
+        } catch (e) {
+          _debugLog('Error ending abandoned session: $e');
+        } finally {
+          try {
+            client.dispose();
+          } catch (e) {
+            _debugLog('Error disposing abandoned client: $e');
+          }
+        }
+      },
+    ));
+  }
+
   void _updateDisconnectedState() {
     _updateState(ConversationState.idle);
     _connectionController.add('disconnected');
+    _recordingController.add(false);
+    notifyListeners();
     FFAppState().update(() {
       FFAppState().wsConnectionState = 'disconnected';
       FFAppState().isRecording = false;

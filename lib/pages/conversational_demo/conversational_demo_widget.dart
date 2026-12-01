@@ -25,7 +25,7 @@ class _ConversationalDemoWidgetState extends State<ConversationalDemoWidget> {
   late ConversationalDemoModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
-  int _lastMessageCount = 0;
+  Object? _lastScrolledMessage;
 
   @override
   void initState() {
@@ -84,8 +84,11 @@ class _ConversationalDemoWidgetState extends State<ConversationalDemoWidget> {
                       final conversationMessages =
                           FFAppState().conversationMessages;
 
-                      if (conversationMessages.length != _lastMessageCount) {
-                        _lastMessageCount = conversationMessages.length;
+                      final latestMessage = conversationMessages.isNotEmpty
+                          ? conversationMessages.last
+                          : null;
+                      if (!identical(latestMessage, _lastScrolledMessage)) {
+                        _lastScrolledMessage = latestMessage;
                         SchedulerBinding.instance.addPostFrameCallback((_) {
                           if (!mounted ||
                               !_model.listViewController!.hasClients) {

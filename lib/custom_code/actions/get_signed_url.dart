@@ -3,11 +3,11 @@ import '/backend/schema/structs/index.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'index.dart'; // Imports other custom actions
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
+import 'package:flutter/foundation.dart';
 import '/backend/api_requests/api_calls.dart';
 
 /// Gets a conversation token from the backend endpoint.
@@ -18,6 +18,7 @@ import '/backend/api_requests/api_calls.dart';
 // You can clone the BuildShip template to use from: https://app.buildship.com/remix/dfb510c9-5e03-4284-beba-8471b2340595?via=lb
 
 const _tokenRequestTimeout = Duration(seconds: 10);
+const _tokenRequestBudget = Duration(seconds: 15);
 const _maxTokenRequestAttempts = 3;
 
 Future<String?> getSignedUrl(
@@ -82,29 +83,38 @@ Future<ApiCallResponse?> _fetchConversationToken(
   String agentId,
   String endpoint,
 ) async {
+  final deadline = DateTime.now().add(_tokenRequestBudget);
   for (var attempt = 1; attempt <= _maxTokenRequestAttempts; attempt++) {
+    final remaining = deadline.difference(DateTime.now());
+    final attemptTimeout =
+        remaining < _tokenRequestTimeout ? remaining : _tokenRequestTimeout;
+    final backoff = Duration(milliseconds: 250 * attempt);
     try {
       final response = await GetSignedURLViaBuildShipCallCall.call(
         agentId: agentId,
         endpoint: endpoint,
-      ).timeout(_tokenRequestTimeout);
+      ).timeout(attemptTimeout);
 
       if (!_shouldRetry(response.statusCode) ||
-          attempt == _maxTokenRequestAttempts) {
+          !_canRetry(attempt, deadline, backoff)) {
         return response;
       }
     } catch (e) {
-      if (attempt == _maxTokenRequestAttempts) {
+      if (!_canRetry(attempt, deadline, backoff)) {
         rethrow;
       }
       _debugLog('Retrying token request after error: $e');
     }
 
-    await Future.delayed(Duration(milliseconds: 250 * attempt));
+    await Future.delayed(backoff);
   }
 
   return null;
 }
+
+bool _canRetry(int attempt, DateTime deadline, Duration backoff) =>
+    attempt < _maxTokenRequestAttempts &&
+    deadline.difference(DateTime.now()) > backoff + const Duration(seconds: 1);
 
 bool _shouldRetry(int statusCode) =>
     statusCode == -1 ||

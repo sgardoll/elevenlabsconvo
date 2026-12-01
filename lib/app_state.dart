@@ -19,24 +19,33 @@ class FFAppState extends ChangeNotifier {
 
   Future initializePersistedState() async {
     secureStorage = FlutterSecureStorage();
-    await _safeInitAsync(() async {
-      final persistedValues = await Future.wait<dynamic>([
-        secureStorage.getString('ff_endpoint'),
-        secureStorage.getBool('ff_isSignedUrlExpired'),
-        secureStorage.getString('ff_cachedSignedUrl'),
-        secureStorage.getInt('ff_signedUrlExpirationTime'),
-        secureStorage.getString('ff_elevenLabsAgentId'),
-      ]);
-
-      _endpoint = persistedValues[0] as String? ?? _endpoint;
-      _isSignedUrlExpired = persistedValues[1] as bool? ?? _isSignedUrlExpired;
-      _cachedSignedUrl = persistedValues[2] as String? ?? _cachedSignedUrl;
-      final expirationTime = persistedValues[3] as int?;
-      _signedUrlExpirationTime = expirationTime != null
-          ? DateTime.fromMillisecondsSinceEpoch(expirationTime)
-          : _signedUrlExpirationTime;
-      _elevenLabsAgentId = persistedValues[4] as String? ?? _elevenLabsAgentId;
-    });
+    await Future.wait([
+      _safeInitAsync(() async {
+        _endpoint = await secureStorage.getString('ff_endpoint') ?? _endpoint;
+      }),
+      _safeInitAsync(() async {
+        _isSignedUrlExpired =
+            await secureStorage.getBool('ff_isSignedUrlExpired') ??
+                _isSignedUrlExpired;
+      }),
+      _safeInitAsync(() async {
+        _cachedSignedUrl =
+            await secureStorage.getString('ff_cachedSignedUrl') ??
+                _cachedSignedUrl;
+      }),
+      _safeInitAsync(() async {
+        final expirationTime =
+            await secureStorage.getInt('ff_signedUrlExpirationTime');
+        _signedUrlExpirationTime = expirationTime != null
+            ? DateTime.fromMillisecondsSinceEpoch(expirationTime)
+            : _signedUrlExpirationTime;
+      }),
+      _safeInitAsync(() async {
+        _elevenLabsAgentId =
+            await secureStorage.getString('ff_elevenLabsAgentId') ??
+                _elevenLabsAgentId;
+      }),
+    ]);
   }
 
   void update(VoidCallback callback) {

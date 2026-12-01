@@ -135,7 +135,11 @@ class ApiCallOptions extends Equatable {
       ];
 
   static Map<String, dynamic> _cloneMap(Map<String, dynamic> map) {
-    return Map<String, dynamic>.from(map);
+    try {
+      return json.decode(json.encode(map)) as Map<String, dynamic>;
+    } catch (_) {
+      return Map.from(map);
+    }
   }
 }
 

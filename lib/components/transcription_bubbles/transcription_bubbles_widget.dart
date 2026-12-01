@@ -2,6 +2,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/backend/schema/structs/index.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'transcription_bubbles_model.dart';
 export 'transcription_bubbles_model.dart';
@@ -41,6 +42,13 @@ class _TranscriptionBubblesWidgetState
   void initState() {
     super.initState();
     _model = createModel(context, () => TranscriptionBubblesModel());
+
+    if (widget.onInitCallback != null) {
+      // On component load action.
+      SchedulerBinding.instance.addPostFrameCallback((_) async {
+        await widget.onInitCallback?.call();
+      });
+    }
   }
 
   @override
