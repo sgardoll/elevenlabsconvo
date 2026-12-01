@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import '/backend/api_requests/api_calls.dart';
 
@@ -99,6 +101,9 @@ Future<ApiCallResponse?> _fetchConversationToken(
           !_canRetry(attempt, deadline, backoff)) {
         return response;
       }
+    } on TimeoutException {
+      // The timed-out POST cannot be cancelled, so retrying would overlap it.
+      rethrow;
     } catch (e) {
       if (!_canRetry(attempt, deadline, backoff)) {
         rethrow;
