@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart'
+    show ChangeNotifier, Color, Colors, VoidCallback;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:csv/csv.dart';
 import 'package:synchronized/synchronized.dart';
@@ -19,33 +20,30 @@ class FFAppState extends ChangeNotifier {
 
   Future initializePersistedState() async {
     secureStorage = FlutterSecureStorage();
-    await Future.wait([
-      _safeInitAsync(() async {
-        _endpoint = await secureStorage.getString('ff_endpoint') ?? _endpoint;
-      }),
-      _safeInitAsync(() async {
-        _isSignedUrlExpired =
-            await secureStorage.getBool('ff_isSignedUrlExpired') ??
-                _isSignedUrlExpired;
-      }),
-      _safeInitAsync(() async {
-        _cachedSignedUrl =
-            await secureStorage.getString('ff_cachedSignedUrl') ??
-                _cachedSignedUrl;
-      }),
-      _safeInitAsync(() async {
-        final expirationTime =
-            await secureStorage.getInt('ff_signedUrlExpirationTime');
-        _signedUrlExpirationTime = expirationTime != null
-            ? DateTime.fromMillisecondsSinceEpoch(expirationTime)
-            : _signedUrlExpirationTime;
-      }),
-      _safeInitAsync(() async {
-        _elevenLabsAgentId =
-            await secureStorage.getString('ff_elevenLabsAgentId') ??
-                _elevenLabsAgentId;
-      }),
-    ]);
+    await _safeInitAsync(() async {
+      _endpoint = await secureStorage.getString('ff_endpoint') ?? _endpoint;
+    });
+    await _safeInitAsync(() async {
+      _isSignedUrlExpired =
+          await secureStorage.getBool('ff_isSignedUrlExpired') ??
+              _isSignedUrlExpired;
+    });
+    await _safeInitAsync(() async {
+      _cachedSignedUrl = await secureStorage.getString('ff_cachedSignedUrl') ??
+          _cachedSignedUrl;
+    });
+    await _safeInitAsync(() async {
+      _signedUrlExpirationTime =
+          await secureStorage.read(key: 'ff_signedUrlExpirationTime') != null
+              ? DateTime.fromMillisecondsSinceEpoch(
+                  (await secureStorage.getInt('ff_signedUrlExpirationTime'))!)
+              : _signedUrlExpirationTime;
+    });
+    await _safeInitAsync(() async {
+      _elevenLabsAgentId =
+          await secureStorage.getString('ff_elevenLabsAgentId') ??
+              _elevenLabsAgentId;
+    });
   }
 
   void update(VoidCallback callback) {
@@ -109,7 +107,10 @@ class FFAppState extends ChangeNotifier {
     secureStorage.setString('ff_endpoint', value);
   }
 
-  void deleteEndpoint() {
+  void deleteEndpoint({bool resetState = false}) {
+    if (resetState) {
+      _endpoint = '';
+    }
     secureStorage.delete(key: 'ff_endpoint');
   }
 
@@ -120,7 +121,10 @@ class FFAppState extends ChangeNotifier {
     secureStorage.setBool('ff_isSignedUrlExpired', value);
   }
 
-  void deleteIsSignedUrlExpired() {
+  void deleteIsSignedUrlExpired({bool resetState = false}) {
+    if (resetState) {
+      _isSignedUrlExpired = false;
+    }
     secureStorage.delete(key: 'ff_isSignedUrlExpired');
   }
 
@@ -131,7 +135,10 @@ class FFAppState extends ChangeNotifier {
     secureStorage.setString('ff_cachedSignedUrl', value);
   }
 
-  void deleteCachedSignedUrl() {
+  void deleteCachedSignedUrl({bool resetState = false}) {
+    if (resetState) {
+      _cachedSignedUrl = '';
+    }
     secureStorage.delete(key: 'ff_cachedSignedUrl');
   }
 
@@ -145,7 +152,10 @@ class FFAppState extends ChangeNotifier {
         : secureStorage.remove('ff_signedUrlExpirationTime');
   }
 
-  void deleteSignedUrlExpirationTime() {
+  void deleteSignedUrlExpirationTime({bool resetState = false}) {
+    if (resetState) {
+      _signedUrlExpirationTime = null;
+    }
     secureStorage.delete(key: 'ff_signedUrlExpirationTime');
   }
 
@@ -192,9 +202,18 @@ class FFAppState extends ChangeNotifier {
     secureStorage.setString('ff_elevenLabsAgentId', value);
   }
 
-  void deleteElevenLabsAgentId() {
+  void deleteElevenLabsAgentId({bool resetState = false}) {
+    if (resetState) {
+      _elevenLabsAgentId = '';
+    }
     secureStorage.delete(key: 'ff_elevenLabsAgentId');
   }
+}
+
+void _safeInit(Function() initializeField) {
+  try {
+    initializeField();
+  } catch (_) {}
 }
 
 Future _safeInitAsync(Function() initializeField) async {
@@ -217,7 +236,11 @@ extension FlutterSecureStorageExtensions on FlutterSecureStorage {
   Future<void> setString(String key, String value) async =>
       await writeSync(key: key, value: value);
 
-  Future<bool?> getBool(String key) async => (await read(key: key)) == 'true';
+  Future<bool?> getBool(String key) async {
+    final value = await read(key: key);
+    return value == null ? null : value == 'true';
+  }
+
   Future<void> setBool(String key, bool value) async =>
       await writeSync(key: key, value: value.toString());
 
@@ -236,12 +259,17 @@ extension FlutterSecureStorageExtensions on FlutterSecureStorage {
         if (result == null || result.isEmpty) {
           return null;
         }
-        return CsvToListConverter()
+        // Lists are stored as JSON. Older versions stored CSV, which never
+        // starts with `["` because CSV quotes any field containing a quote.
+        if (result == '[]' || result.startsWith('["')) {
+          return (jsonDecode(result) as List).map((e) => e.toString()).toList();
+        }
+        return const CsvToListConverter(shouldParseNumbers: false)
             .convert(result)
             .first
             .map((e) => e.toString())
             .toList();
       });
   Future<void> setStringList(String key, List<String> value) async =>
-      await writeSync(key: key, value: ListToCsvConverter().convert([value]));
+      await writeSync(key: key, value: jsonEncode(value));
 }

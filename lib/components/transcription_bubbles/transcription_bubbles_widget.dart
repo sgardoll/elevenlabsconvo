@@ -1,9 +1,12 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/flutter_flow/flutter_flow_widgets.dart';
+import 'dart:ui';
 import '/backend/schema/structs/index.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'transcription_bubbles_model.dart';
 export 'transcription_bubbles_model.dart';
 
@@ -13,10 +16,10 @@ class TranscriptionBubblesWidget extends StatefulWidget {
   const TranscriptionBubblesWidget({
     super.key,
     required this.jsonResponse,
-    this.onInitCallback,
+    required this.onInitCallback,
     String? agentName,
     this.agentImage,
-  }) : this.agentName = agentName ?? 'Elevenlabs Agent';
+  }) : agentName = agentName ?? 'Elevenlabs Agent';
 
   final dynamic jsonResponse;
   final Future Function()? onInitCallback;
@@ -43,12 +46,10 @@ class _TranscriptionBubblesWidgetState
     super.initState();
     _model = createModel(context, () => TranscriptionBubblesModel());
 
-    if (widget.onInitCallback != null) {
-      // On component load action.
-      SchedulerBinding.instance.addPostFrameCallback((_) async {
-        await widget.onInitCallback?.call();
-      });
-    }
+    // On component load action.
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      await widget.onInitCallback?.call();
+    });
   }
 
   @override
@@ -60,10 +61,6 @@ class _TranscriptionBubblesWidgetState
 
   @override
   Widget build(BuildContext context) {
-    final response = ElevenResponseStruct.maybeFromMap(widget.jsonResponse);
-    final responseType = response?.type ?? '';
-    final responseContent = response?.content ?? '';
-
     return Container(
       decoration: BoxDecoration(
         color: Colors.transparent,
@@ -73,7 +70,11 @@ class _TranscriptionBubblesWidgetState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (responseType == 'agent')
+            if (valueOrDefault<bool>(
+              ElevenResponseStruct.maybeFromMap(widget.jsonResponse)?.type ==
+                  'agent',
+              false,
+            ))
               Row(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -155,7 +156,10 @@ class _TranscriptionBubblesWidgetState
                             ].divide(SizedBox(width: 8.0)),
                           ),
                           Text(
-                            responseContent,
+                            getJsonField(
+                              widget.jsonResponse,
+                              r'''$.content''',
+                            ).toString(),
                             style: FlutterFlowTheme.of(context)
                                 .bodyMedium
                                 .override(
@@ -182,7 +186,11 @@ class _TranscriptionBubblesWidgetState
                   ),
                 ],
               ),
-            if (responseType == 'user')
+            if (valueOrDefault<bool>(
+              ElevenResponseStruct.maybeFromMap(widget.jsonResponse)?.type ==
+                  'user',
+              false,
+            ))
               Row(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -241,7 +249,10 @@ class _TranscriptionBubblesWidgetState
                                 ),
                           ),
                           Text(
-                            responseContent,
+                            getJsonField(
+                              widget.jsonResponse,
+                              r'''$.content''',
+                            ).toString(),
                             textAlign: TextAlign.end,
                             style: FlutterFlowTheme.of(context)
                                 .bodyMedium

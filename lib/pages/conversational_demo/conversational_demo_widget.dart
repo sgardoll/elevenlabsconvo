@@ -1,11 +1,14 @@
 import '/components/transcription_bubbles/transcription_bubbles_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/flutter_flow/flutter_flow_widgets.dart';
+import 'dart:ui';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/permissions_util.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'conversational_demo_model.dart';
 export 'conversational_demo_model.dart';
@@ -25,7 +28,6 @@ class _ConversationalDemoWidgetState extends State<ConversationalDemoWidget> {
   late ConversationalDemoModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
-  Object? _lastScrolledMessage;
 
   @override
   void initState() {
@@ -82,25 +84,7 @@ class _ConversationalDemoWidgetState extends State<ConversationalDemoWidget> {
                   child: Builder(
                     builder: (context) {
                       final conversationMessages =
-                          FFAppState().conversationMessages;
-
-                      final latestMessage = conversationMessages.isNotEmpty
-                          ? conversationMessages.last
-                          : null;
-                      if (!identical(latestMessage, _lastScrolledMessage)) {
-                        _lastScrolledMessage = latestMessage;
-                        SchedulerBinding.instance.addPostFrameCallback((_) {
-                          if (!mounted ||
-                              !_model.listViewController!.hasClients) {
-                            return;
-                          }
-                          _model.listViewController!.animateTo(
-                            _model.listViewController!.position.maxScrollExtent,
-                            duration: Duration(milliseconds: 100),
-                            curve: Curves.ease,
-                          );
-                        });
-                      }
+                          FFAppState().conversationMessages.toList();
 
                       return ListView.builder(
                         padding: EdgeInsets.zero,
@@ -122,6 +106,14 @@ class _ConversationalDemoWidgetState extends State<ConversationalDemoWidget> {
                               ),
                               jsonResponse: conversationMessagesItem,
                               agentName: 'ElevenLabs Agent',
+                              onInitCallback: () async {
+                                await _model.listViewController?.animateTo(
+                                  _model.listViewController!.position
+                                      .maxScrollExtent,
+                                  duration: Duration(milliseconds: 100),
+                                  curve: Curves.ease,
+                                );
+                              },
                             ),
                           );
                         },
@@ -130,7 +122,7 @@ class _ConversationalDemoWidgetState extends State<ConversationalDemoWidget> {
                     },
                   ),
                 ),
-                Container(
+                SizedBox(
                   width: 100.0,
                   height: 100.0,
                   child: custom_widgets.SimpleRecordingButton(

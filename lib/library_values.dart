@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart';
 
 
 class FFLibraryValues {
@@ -13,7 +14,6 @@ class FFLibraryValues {
     _instance = FFLibraryValues._internal();
   }
 
-  // TODO: Move to environment config before deployment
-  late String agentId = '';
-  late String endpoint = 'https://[YOUR_BACKEND]/eleven-labs-credentials';
+  String? agentId = '';
+  String? endpoint = '';
 }

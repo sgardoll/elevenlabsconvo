@@ -263,13 +263,20 @@ class ApiManager {
   // You may want to call this if, for example, you make a change to the
   // database and no longer want the cached result of a call that may
   // have changed.
-  static void clearCache(String callName) =>
-      _apiCache.removeWhere((k, _) => k.callName == callName);
+  static void clearCache(String callName) => _apiCache.keys
+      .toSet()
+      .forEach((k) => k.callName == callName ? _apiCache.remove(k) : null);
 
   static Map<String, String> toStringMap(Map map) =>
       map.map((key, value) => MapEntry(key.toString(), value.toString()));
 
-  static String asQueryParams(Map<String, dynamic> map) => map.entries
+  // Null values are omitted rather than sent as the string "null".
+  static Map<String, dynamic> withoutNullValues(Map<String, dynamic> map) =>
+      Map.fromEntries(map.entries.where((e) => e.value != null));
+
+  static String asQueryParams(Map<String, dynamic> map) => withoutNullValues(
+          map)
+      .entries
       .map((e) =>
           "${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value.toString())}")
       .join('&');
@@ -291,10 +298,10 @@ class ApiManager {
     }
     if (isStreamingApi) {
       client ??= http.Client();
-      final request = http.Request(callType.name, Uri.parse(apiUrl))
-        ..headers.addAll(toStringMap(headers));
-      final streamedResponse =
-          await getStreamedResponse(request, client: client);
+      final request =
+          http.Request(callType.toString().split('.').last, Uri.parse(apiUrl))
+            ..headers.addAll(toStringMap(headers));
+      final streamedResponse = await getStreamedResponse(request);
       return ApiCallResponse(
         null,
         streamedResponse.headers,
@@ -334,11 +341,11 @@ class ApiManager {
         createBody(headers, params, body, bodyType, encodeBodyUtf8);
     if (isStreamingApi) {
       client ??= http.Client();
-      final request = http.Request(type.name, Uri.parse(apiUrl))
-        ..headers.addAll(toStringMap(headers));
+      final request =
+          http.Request(type.toString().split('.').last, Uri.parse(apiUrl))
+            ..headers.addAll(toStringMap(headers));
       request.body = postBody;
-      final streamedResponse =
-          await getStreamedResponse(request, client: client);
+      final streamedResponse = await getStreamedResponse(request);
       return ApiCallResponse(
         null,
         streamedResponse.headers,
@@ -384,8 +391,8 @@ class ApiManager {
         e is List<FFUploadedFile> ||
         (e is List && e.firstOrNull is FFUploadedFile);
 
-    final nonFileParams = toStringMap(
-        Map.fromEntries(params.entries.where((e) => !isFile(e.value))));
+    final nonFileParams = toStringMap(Map.fromEntries(
+        withoutNullValues(params).entries.where((e) => !isFile(e.value))));
 
     List<http.MultipartFile> files = [];
     params.entries.where((e) => isFile(e.value)).forEach((e) {
@@ -405,7 +412,8 @@ class ApiManager {
       }
     });
 
-    final request = http.MultipartRequest(type!.name, Uri.parse(apiUrl))
+    final request = http.MultipartRequest(
+        type.toString().split('.').last, Uri.parse(apiUrl))
       ..headers.addAll(toStringMap(headers))
       ..files.addAll(files);
     nonFileParams.forEach((key, value) => request.fields[key] = value);
@@ -447,7 +455,7 @@ class ApiManager {
         break;
       case BodyType.X_WWW_FORM_URL_ENCODED:
         contentType = 'application/x-www-form-urlencoded';
-        postBody = toStringMap(params ?? {});
+        postBody = toStringMap(withoutNullValues(params ?? {}));
         break;
       case BodyType.MULTIPART:
         contentType = 'multipart/form-data';
@@ -462,9 +470,34 @@ class ApiManager {
         !headers.keys.any((h) => h.toLowerCase() == 'content-type')) {
       headers['Content-Type'] = contentType;
     }
-    return encodeBodyUtf8 && postBody is String
-        ? utf8.encode(postBody)
-        : postBody;
+    final encodedBody =
+        encodeBodyUtf8 && postBody is String ? utf8.encode(postBody) : postBody;
+    // Multipart requests set their own content type, and bytes are sent as is.
+    if (bodyType != BodyType.MULTIPART &&
+        (encodedBody is String || encodedBody is Map)) {
+      _keepContentTypeCharset(headers);
+    }
+    return encodedBody;
+  }
+
+  /// package:http 1.6 only adds a charset to text and XML content types.
+  /// Earlier versions added it to every String and form body, so keep sending
+  /// it for servers that decode JSON or form bodies by the declared charset.
+  static void _keepContentTypeCharset(Map<String, dynamic> headers) {
+    final key =
+        headers.keys.firstWhereOrNull((h) => h.toLowerCase() == 'content-type');
+    if (key == null) {
+      return;
+    }
+    try {
+      final mediaType = MediaType.parse(headers[key].toString());
+      if (!mediaType.parameters.containsKey('charset')) {
+        headers[key] =
+            mediaType.change(parameters: {'charset': 'utf-8'}).toString();
+      }
+    } on FormatException {
+      // Leave an unparsable header for package:http to report.
+    }
   }
 
   Future<ApiCallResponse> call(

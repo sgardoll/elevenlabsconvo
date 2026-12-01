@@ -3,7 +3,6 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:elevenlabs_agents/elevenlabs_agents.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:livekit_client/livekit_client.dart' as livekit;
 import 'package:synchronized/synchronized.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/actions/index.dart';
@@ -552,6 +551,7 @@ class ElevenLabsSdkService extends ChangeNotifier {
   }
 
   /// Dispose the service
+  @override
   Future<void> dispose() => _lifecycleLock.synchronized(() async {
         _debugLog('Disposing ElevenLabs SDK Service');
         _isDisposing = true;
