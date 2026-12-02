@@ -1,11 +1,14 @@
 import '/components/transcription_bubbles/transcription_bubbles_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '/flutter_flow/flutter_flow_widgets.dart';
+import 'dart:ui';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/permissions_util.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'conversational_demo_model.dart';
 export 'conversational_demo_model.dart';
@@ -85,7 +88,6 @@ class _ConversationalDemoWidgetState extends State<ConversationalDemoWidget> {
 
                       return ListView.builder(
                         padding: EdgeInsets.zero,
-                        shrinkWrap: true,
                         scrollDirection: Axis.vertical,
                         itemCount: conversationMessages.length,
                         itemBuilder: (context, conversationMessagesIndex) {
@@ -120,7 +122,7 @@ class _ConversationalDemoWidgetState extends State<ConversationalDemoWidget> {
                     },
                   ),
                 ),
-                Container(
+                SizedBox(
                   width: 100.0,
                   height: 100.0,
                   child: custom_widgets.SimpleRecordingButton(

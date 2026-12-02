@@ -4,18 +4,17 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'index.dart'; // Imports other custom widgets
 import '/custom_code/actions/index.dart'; // Imports custom actions
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 // Begin custom widget code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
-import 'index.dart'; // Imports other custom widgets
-
+import 'package:flutter/foundation.dart';
 import '/custom_code/elevenlabs_sdk_service.dart';
 import 'dart:async';
 
 class SimpleRecordingButton extends StatefulWidget {
   const SimpleRecordingButton({
-    Key? key,
+    super.key,
     this.width,
     this.height,
     this.size = 60.0,
@@ -25,7 +24,7 @@ class SimpleRecordingButton extends StatefulWidget {
     this.idleColor,
     this.iconColor,
     this.pulseAnimation = true,
-  }) : super(key: key);
+  });
 
   final double? width;
   final double? height;
@@ -128,7 +127,9 @@ class _SimpleRecordingButtonState extends State<SimpleRecordingButton>
 
     // Allow interruption if agent is speaking - tap to end conversation
     if (_currentState == ConversationState.playing) {
-      debugPrint('🔊 User tapped to end conversation while agent speaking');
+      if (kDebugMode) {
+        debugPrint('User tapped to end conversation while agent speaking');
+      }
       await _service.triggerInterruption();
       _showSnackBar('Conversation ended');
       return;
@@ -209,7 +210,7 @@ class _SimpleRecordingButtonState extends State<SimpleRecordingButton>
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             spreadRadius: 2,
             blurRadius: widget.elevation,
             offset: Offset(0, widget.elevation / 2),
